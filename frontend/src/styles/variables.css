@@ -1,0 +1,85 @@
+:root {
+  /* Institutional Colors */
+  --ku-navy-primary: #0B2545;
+  --ku-navy-dark: #07192E;
+  --ku-navy-light: #133966;
+  --ku-gold-accent: #C59B27;
+  --ku-gold-light: #FBF4DE;
+  --ku-gold-hover: #A67F18;
+  --ku-green-primary: #10B981;
+  --ku-green-dark: #059669;
+  --ku-green-accent: #00C853;
+  --ku-maroon: #800000;
+
+  /* Semantic State Colors */
+  --color-success: #10B981;
+  --color-success-bg: #E8F5E9;
+  --color-success-text: #065F46;
+  --color-warning: #D97706;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-text: #92400E;
+  --color-danger: #EF4444;
+  --color-danger-bg: #FEE2E2;
+  --color-danger-text: #991B1B;
+  --color-info: #0D6EFD;
+  --color-info-bg: #E7F1FF;
+  --color-info-text: #084298;
+
+  /* Light Theme Tokens (Default: whitesmoke) */
+  --bg-app: #f5f5f5;
+  --bg-card: #ffffff;
+  --bg-subtle: #eaeaea;
+  --border-color: transparent;
+  --border-subtle: rgba(0, 0, 0, 0.05);
+
+  /* Typography Colors */
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --text-light: #ffffff;
+
+  /* Minimal Shadow (No solid border) */
+  --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.08);
+
+  /* Radius Scale */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Font Families */
+  --font-base: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+}
+
+/* Pure Black Dark Mode (#000) */
+[data-theme="dark"] {
+  --bg-app: #000000;
+  --bg-card: #0d0d0d;
+  --bg-subtle: #171717;
+  --border-color: transparent;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+
+  --text-primary: #ffffff;
+  --text-secondary: #d1d5db;
+  --text-muted: #9ca3af;
+  --text-light: #ffffff;
+
+  --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 10px 28px rgba(0, 0, 0, 0.85);
+
+  --color-success-bg: rgba(16, 185, 129, 0.15);
+  --color-success-text: #34D399;
+  --color-warning-bg: rgba(217, 119, 6, 0.15);
+  --color-warning-text: #FBBF24;
+  --color-danger-bg: rgba(239, 68, 68, 0.15);
+  --color-danger-text: #F87171;
+  --color-info-bg: rgba(13, 110, 253, 0.15);
+  --color-info-text: #60A5FA;
+}
