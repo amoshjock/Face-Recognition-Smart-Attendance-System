@@ -74,18 +74,25 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database configuration: PostgreSQL via DATABASE_URL or SQLite fallback for development
-DATABASE_URL = os.environ.get('DATABASE_URL')
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 if DATABASE_URL:
     import urllib.parse as urlparse
     url = urlparse.urlparse(DATABASE_URL)
+    db_host = url.hostname or ''
+    db_options = {}
+    if db_host.endswith('.render.com'):
+        db_options['sslmode'] = 'require'
+
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': url.path[1:],
-            'USER': url.username,
-            'PASSWORD': url.password,
-            'HOST': url.hostname,
+            'USER': urlparse.unquote(url.username or ''),
+            'PASSWORD': urlparse.unquote(url.password or ''),
+            'HOST': db_host,
             'PORT': url.port or 5432,
+            'CONN_MAX_AGE': 600,
+            'OPTIONS': db_options,
         }
     }
 else:

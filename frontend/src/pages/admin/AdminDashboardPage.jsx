@@ -67,6 +67,16 @@ export const AdminDashboardPage = () => {
         semester: '',
         cohort_group: 'Year 1 - Day',
     });
+    // Faculty Modal State
+    const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
+    const [facultyForm, setFacultyForm] = useState({ code: '', name: '', description: '' });
+    // Programme Modal State
+    const [isProgModalOpen, setIsProgModalOpen] = useState(false);
+    const [progForm, setProgForm] = useState({ faculty: '', department: '', code: '', name: '', total_years: 3 });
+    // Selected Faculty filters for Student, Lecturer & Course Modals
+    const [studentSelectedFaculty, setStudentSelectedFaculty] = useState('');
+    const [lecturerSelectedFaculty, setLecturerSelectedFaculty] = useState('');
+    const [courseSelectedFaculty, setCourseSelectedFaculty] = useState('');
     // Student Modal State
     const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
     const [editingStudent, setEditingStudent] = useState(null);
@@ -159,6 +169,96 @@ export const AdminDashboardPage = () => {
         else
             setActiveSection('overview');
     }, [location.pathname]);
+    // --- FACULTY & PROGRAMME HANDLERS ---
+    const openCreateFaculty = () => {
+        setFacultyForm({ code: '', name: '', description: '' });
+        setIsFacultyModalOpen(true);
+    };
+    const handleSaveFaculty = async (e) => {
+        e.preventDefault();
+        if (!facultyForm.code.trim() || !facultyForm.name.trim()) {
+            showToast('Faculty Code and Name are required.', 'warning');
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            await academicApi.createFaculty({
+                code: facultyForm.code.trim().toUpperCase(),
+                name: facultyForm.name.trim(),
+                description: facultyForm.description.trim(),
+            });
+            showToast(`Faculty ${facultyForm.code.trim().toUpperCase()} created successfully.`, 'success');
+            setIsFacultyModalOpen(false);
+            loadData();
+        }
+        catch (err) {
+            showToast(err.response?.data?.code?.[0] || err.response?.data?.error || 'Failed to create faculty.', 'error');
+        }
+        finally {
+            setIsSubmitting(false);
+        }
+    };
+    const handleDeleteFaculty = async (fac) => {
+        if (!window.confirm(`Delete faculty ${fac.code} (${fac.name})?`))
+            return;
+        try {
+            await academicApi.deleteFaculty(fac.id);
+            showToast(`Faculty ${fac.code} deleted.`, 'success');
+            loadData();
+        }
+        catch {
+            showToast('Cannot delete faculty that still has departments.', 'error');
+        }
+    };
+    const openCreateProgramme = () => {
+        const defaultFac = faculties[0]?.id || '';
+        const matchingDepts = defaultFac ? departments.filter((d) => String(d.faculty) === String(defaultFac)) : departments;
+        setProgForm({
+            faculty: defaultFac,
+            department: matchingDepts[0]?.id || departments[0]?.id || '',
+            code: '',
+            name: '',
+            total_years: 3,
+        });
+        setIsProgModalOpen(true);
+    };
+    const handleSaveProgramme = async (e) => {
+        e.preventDefault();
+        if (!progForm.department || !progForm.code.trim() || !progForm.name.trim()) {
+            showToast('Department, Programme Code, and Name are required.', 'warning');
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            await academicApi.createProgramme({
+                department: progForm.department,
+                code: progForm.code.trim().toUpperCase(),
+                name: progForm.name.trim(),
+                total_years: Number(progForm.total_years || 3),
+            });
+            showToast(`Programme ${progForm.code.trim().toUpperCase()} created successfully.`, 'success');
+            setIsProgModalOpen(false);
+            loadData();
+        }
+        catch (err) {
+            showToast(err.response?.data?.code?.[0] || err.response?.data?.error || 'Failed to create programme.', 'error');
+        }
+        finally {
+            setIsSubmitting(false);
+        }
+    };
+    const handleDeleteProgramme = async (prog) => {
+        if (!window.confirm(`Delete programme ${prog.code} (${prog.name})?`))
+            return;
+        try {
+            await academicApi.deleteProgramme(prog.id);
+            showToast(`Programme ${prog.code} deleted.`, 'success');
+            loadData();
+        }
+        catch {
+            showToast('Cannot delete programme that has enrolled students.', 'error');
+        }
+    };
     // --- DEPARTMENT, COURSE UNIT & ENROLMENT HANDLERS ---
     const openCreateDept = () => {
         setDeptForm({ faculty: faculties[0]?.id || '', code: '', name: '' });
@@ -841,8 +941,54 @@ export const AdminDashboardPage = () => {
               </div>
             </div>)}
 
-          {/* SECTION: ACADEMIC STRUCTURE (DEPARTMENTS, COURSE UNITS & STUDENT ENROLMENTS) */}
+          {/* SECTION: ACADEMIC STRUCTURE (FACULTIES, DEPARTMENTS, PROGRAMMES, COURSE UNITS & ENROLMENTS) */}
           {activeSection === 'academic' && (<>
+              {/* Faculties Management */}
+              <div className="card">
+                <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+                  <h2 className="card-title">
+                    <Building size={20} style={{ color: 'var(--ku-green-primary)' }}/>
+                    <span>Faculties ({faculties.length})</span>
+                  </h2>
+                  <button className="btn btn-green btn-sm" onClick={openCreateFaculty}>
+                    <Plus size={15}/>
+                    <span>Create Faculty</span>
+                  </button>
+                </div>
+
+                <div className="table-responsive">
+                  <table className="ku-table">
+                    <thead>
+                      <tr>
+                        <th>Code</th>
+                        <th>Faculty Name</th>
+                        <th>Description</th>
+                        <th>Departments</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {faculties.map((fac) => (<tr key={fac.id}>
+                          <td><strong>{fac.code}</strong></td>
+                          <td>{fac.name}</td>
+                          <td style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{fac.description || '-'}</td>
+                          <td>{fac.departments_count ?? 0}</td>
+                          <td>
+                            <button className="btn btn-outline btn-sm" style={{ color: 'var(--color-danger)' }} onClick={() => handleDeleteFaculty(fac)} title="Delete Faculty">
+                              <Trash2 size={14}/>
+                            </button>
+                          </td>
+                        </tr>))}
+                      {faculties.length === 0 && (<tr>
+                          <td colSpan={5} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>
+                            No faculties created yet. Click <strong>Create Faculty</strong> first.
+                          </td>
+                        </tr>)}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               {/* Departments Management */}
               <div className="card">
                 <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
@@ -880,6 +1026,54 @@ export const AdminDashboardPage = () => {
                       {departments.length === 0 && (<tr>
                           <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>
                             No departments created yet. Click <strong>Create Department</strong> to add one.
+                          </td>
+                        </tr>)}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Programmes Management */}
+              <div className="card">
+                <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+                  <h2 className="card-title">
+                    <GraduationCap size={20} style={{ color: 'var(--ku-green-primary)' }}/>
+                    <span>Academic Programmes ({programmes.length})</span>
+                  </h2>
+                  <button className="btn btn-green btn-sm" onClick={openCreateProgramme}>
+                    <Plus size={15}/>
+                    <span>Create Programme</span>
+                  </button>
+                </div>
+
+                <div className="table-responsive">
+                  <table className="ku-table">
+                    <thead>
+                      <tr>
+                        <th>Code</th>
+                        <th>Programme Name</th>
+                        <th>Department</th>
+                        <th>Faculty</th>
+                        <th>Duration</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {programmes.map((prog) => (<tr key={prog.id}>
+                          <td><strong>{prog.code}</strong></td>
+                          <td>{prog.name}</td>
+                          <td>{prog.department_name}</td>
+                          <td>{prog.faculty_name}</td>
+                          <td>{prog.total_years} Years</td>
+                          <td>
+                            <button className="btn btn-outline btn-sm" style={{ color: 'var(--color-danger)' }} onClick={() => handleDeleteProgramme(prog)} title="Delete Programme">
+                              <Trash2 size={14}/>
+                            </button>
+                          </td>
+                        </tr>))}
+                      {programmes.length === 0 && (<tr>
+                          <td colSpan={6} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>
+                            No programmes created yet. Click <strong>Create Programme</strong> so students can be registered.
                           </td>
                         </tr>)}
                     </tbody>
@@ -1209,12 +1403,25 @@ export const AdminDashboardPage = () => {
             </div>
           </div>
 
+          <div className="form-group">
+            <label className="form-label">Faculty</label>
+            <select className="form-select" value={studentSelectedFaculty} onChange={(e) => {
+                const facId = e.target.value;
+                setStudentSelectedFaculty(facId);
+                const filtered = facId ? programmes.filter((p) => String(p.faculty_id) === String(facId)) : programmes;
+                setStudentForm({ ...studentForm, programme: filtered[0]?.id || '' });
+            }}>
+              <option value="">-- All Faculties --</option>
+              {faculties.map((f) => (<option key={f.id} value={f.id}>{f.code} - {f.name}</option>))}
+            </select>
+          </div>
+
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label">Academic Programme *</label>
               <select className="form-select" value={studentForm.programme} onChange={(e) => setStudentForm({ ...studentForm, programme: e.target.value })} required>
                 <option value="">-- Select Programme --</option>
-                {programmes.map((p) => (<option key={p.id} value={p.id}>{p.code} - {p.name}</option>))}
+                {(studentSelectedFaculty ? programmes.filter((p) => String(p.faculty_id) === String(studentSelectedFaculty)) : programmes).map((p) => (<option key={p.id} value={p.id}>{p.code} - {p.name}</option>))}
               </select>
             </div>
             <div className="form-group">
@@ -1282,12 +1489,26 @@ export const AdminDashboardPage = () => {
             <input type="email" className="form-input" placeholder="lecturer@ku.ac.ug" value={lecturerForm.email} onChange={(e) => setLecturerForm({ ...lecturerForm, email: e.target.value })}/>
           </div>
 
-          <div className="form-group">
-            <label className="form-label">Academic Department *</label>
-            <select className="form-select" value={lecturerForm.department} onChange={(e) => setLecturerForm({ ...lecturerForm, department: e.target.value })} required>
-              <option value="">-- Select Department --</option>
-              {departments.map((d) => (<option key={d.id} value={d.id}>{d.code} - {d.name}</option>))}
-            </select>
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">Faculty</label>
+              <select className="form-select" value={lecturerSelectedFaculty} onChange={(e) => {
+                  const facId = e.target.value;
+                  setLecturerSelectedFaculty(facId);
+                  const filtered = facId ? departments.filter((d) => String(d.faculty) === String(facId)) : departments;
+                  setLecturerForm({ ...lecturerForm, department: filtered[0]?.id || '' });
+              }}>
+                <option value="">-- All Faculties --</option>
+                {faculties.map((f) => (<option key={f.id} value={f.id}>{f.code} - {f.name}</option>))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Academic Department *</label>
+              <select className="form-select" value={lecturerForm.department} onChange={(e) => setLecturerForm({ ...lecturerForm, department: e.target.value })} required>
+                <option value="">-- Select Department --</option>
+                {(lecturerSelectedFaculty ? departments.filter((d) => String(d.faculty) === String(lecturerSelectedFaculty)) : departments).map((d) => (<option key={d.id} value={d.id}>{d.code} - {d.name}</option>))}
+              </select>
+            </div>
           </div>
 
           <button type="submit" className="btn btn-green" disabled={isSubmitting} style={{ width: '100%', padding: 12 }}>
@@ -1330,6 +1551,68 @@ export const AdminDashboardPage = () => {
           </div>)}
       </Modal>
 
+      {/* CREATE FACULTY MODAL */}
+      <Modal isOpen={isFacultyModalOpen} onClose={() => setIsFacultyModalOpen(false)} title="Create New Faculty">
+        <form onSubmit={handleSaveFaculty}>
+          <div className="form-group">
+            <label className="form-label">Faculty Code *</label>
+            <input type="text" className="form-input" placeholder="e.g. FST" value={facultyForm.code} onChange={(e) => setFacultyForm({ ...facultyForm, code: e.target.value })} required/>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Faculty Name *</label>
+            <input type="text" className="form-input" placeholder="e.g. Faculty of Science & Technology" value={facultyForm.name} onChange={(e) => setFacultyForm({ ...facultyForm, name: e.target.value })} required/>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Description (Optional)</label>
+            <textarea className="form-textarea" rows={2} placeholder="Brief faculty description..." value={facultyForm.description} onChange={(e) => setFacultyForm({ ...facultyForm, description: e.target.value })}/>
+          </div>
+          <button type="submit" className="btn btn-green" disabled={isSubmitting} style={{ width: '100%' }}>
+            {isSubmitting ? 'Saving...' : 'Create Faculty'}
+          </button>
+        </form>
+      </Modal>
+
+      {/* CREATE PROGRAMME MODAL */}
+      <Modal isOpen={isProgModalOpen} onClose={() => setIsProgModalOpen(false)} title="Create New Academic Programme">
+        <form onSubmit={handleSaveProgramme}>
+          <div className="form-group">
+            <label className="form-label">Faculty</label>
+            <select className="form-select" value={progForm.faculty} onChange={(e) => {
+                const facId = e.target.value;
+                const filtered = facId ? departments.filter((d) => String(d.faculty) === String(facId)) : departments;
+                setProgForm({ ...progForm, faculty: facId, department: filtered[0]?.id || '' });
+            }}>
+              <option value="">-- All Faculties --</option>
+              {faculties.map((f) => (<option key={f.id} value={f.id}>{f.code} - {f.name}</option>))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Department *</label>
+            <select className="form-select" value={progForm.department} onChange={(e) => setProgForm({ ...progForm, department: e.target.value })} required>
+              <option value="">-- Select Department --</option>
+              {(progForm.faculty ? departments.filter((d) => String(d.faculty) === String(progForm.faculty)) : departments).map((d) => (<option key={d.id} value={d.id}>{d.code} - {d.name}</option>))}
+            </select>
+          </div>
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">Programme Code *</label>
+              <input type="text" className="form-input" placeholder="e.g. BIT" value={progForm.code} onChange={(e) => setProgForm({ ...progForm, code: e.target.value })} required/>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Duration (Years)</label>
+              <input type="number" className="form-input" min={1} max={6} value={progForm.total_years} onChange={(e) => setProgForm({ ...progForm, total_years: Number(e.target.value) })}/>
+            </div>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Programme Name *</label>
+            <input type="text" className="form-input" placeholder="e.g. Bachelor of Information Technology" value={progForm.name} onChange={(e) => setProgForm({ ...progForm, name: e.target.value })} required/>
+          </div>
+          <button type="submit" className="btn btn-green" disabled={isSubmitting} style={{ width: '100%' }}>
+            {isSubmitting ? 'Saving...' : 'Create Programme'}
+          </button>
+        </form>
+      </Modal>
+
       {/* CREATE DEPARTMENT MODAL */}
       <Modal isOpen={isDeptModalOpen} onClose={() => setIsDeptModalOpen(false)} title="Create New Department">
         <form onSubmit={handleSaveDepartment}>
@@ -1358,10 +1641,22 @@ export const AdminDashboardPage = () => {
       <Modal isOpen={isCourseModalOpen} onClose={() => setIsCourseModalOpen(false)} title="Create New Course Unit">
         <form onSubmit={handleSaveCourse}>
           <div className="form-group">
+            <label className="form-label">Faculty</label>
+            <select className="form-select" value={courseSelectedFaculty} onChange={(e) => {
+                const facId = e.target.value;
+                setCourseSelectedFaculty(facId);
+                const filtered = facId ? departments.filter((d) => String(d.faculty) === String(facId)) : departments;
+                setCourseForm({ ...courseForm, department: filtered[0]?.id || '' });
+            }}>
+              <option value="">-- All Faculties --</option>
+              {faculties.map((f) => (<option key={f.id} value={f.id}>{f.code} - {f.name}</option>))}
+            </select>
+          </div>
+          <div className="form-group">
             <label className="form-label">Department *</label>
             <select className="form-select" value={courseForm.department} onChange={(e) => setCourseForm({ ...courseForm, department: e.target.value })} required>
               <option value="">-- Select Department --</option>
-              {departments.map((d) => (<option key={d.id} value={d.id}>{d.code} - {d.name}</option>))}
+              {(courseSelectedFaculty ? departments.filter((d) => String(d.faculty) === String(courseSelectedFaculty)) : departments).map((d) => (<option key={d.id} value={d.id}>{d.code} - {d.name}</option>))}
             </select>
           </div>
           <div className="form-group">

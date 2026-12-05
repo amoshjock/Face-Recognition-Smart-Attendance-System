@@ -23,11 +23,12 @@ class DepartmentSerializer(serializers.ModelSerializer):
 
 class ProgrammeSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source='department.name', read_only=True)
+    faculty_id = serializers.UUIDField(source='department.faculty.id', read_only=True)
     faculty_name = serializers.CharField(source='department.faculty.name', read_only=True)
 
     class Meta:
         model = Programme
-        fields = ['id', 'department', 'department_name', 'faculty_name', 'code', 'name', 'total_years']
+        fields = ['id', 'department', 'department_name', 'faculty_id', 'faculty_name', 'code', 'name', 'total_years']
 
 
 class AcademicYearSerializer(serializers.ModelSerializer):
