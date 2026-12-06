@@ -11,11 +11,45 @@ import { authApi } from '../../api/auth';
 import { User, Moon, Sun, Laptop, LogOut, KeyRound, Eye, EyeOff } from 'lucide-react';
 export const SettingsPage = () => {
     const { user, logout, updateUser } = useAuth();
-    const { logoUrl, updateBranding } = useBranding();
+    const { branding, logoUrl, updateBranding } = useBranding();
     const { showToast } = useToast();
     const { theme, setTheme } = useTheme();
     const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
     const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+    const [uploadingSlideSlot, setUploadingSlideSlot] = useState(null);
+    const handleLoginSlideUpload = async (slot, e) => {
+        const file = e.target.files?.[0];
+        if (!file)
+            return;
+        setUploadingSlideSlot(slot);
+        try {
+            const res = await authApi.uploadLoginSlide(slot, file);
+            if (res.data)
+                updateBranding(res.data);
+            showToast(`Login background Slide ${slot} updated!`, 'success');
+        }
+        catch (err) {
+            showToast(err.response?.data?.error || `Failed to upload Slide ${slot}.`, 'error');
+        }
+        finally {
+            setUploadingSlideSlot(null);
+        }
+    };
+    const handleClearLoginSlide = async (slot) => {
+        setUploadingSlideSlot(slot);
+        try {
+            const res = await authApi.clearLoginSlide(slot);
+            if (res.data)
+                updateBranding(res.data);
+            showToast(`Login background Slide ${slot} cleared.`, 'info');
+        }
+        catch {
+            showToast(`Failed to clear Slide ${slot}.`, 'error');
+        }
+        finally {
+            setUploadingSlideSlot(null);
+        }
+    };
     const handleProfilePictureUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file)
@@ -382,6 +416,67 @@ export const SettingsPage = () => {
                       <input type="file" accept="image/*" onChange={handleSystemLogoUpload} style={{ display: 'none' }} disabled={isUploadingLogo}/>
                     </label>
                   </div>
+                </div>
+              </div>)}
+
+            {/* 2.45 Admin Login Page Background Image Slides (Up to 3 Images) */}
+            {user?.role === 'SYSTEM_ADMIN' && (<div className="card" style={{ gridColumn: '1 / -1' }}>
+                <div className="card-header">
+                  <h2 className="card-title">
+                    <Sun size={18} style={{ color: 'var(--ku-green-primary)' }}/>
+                    <span>Login Page Background Slides (Up to 3 Images)</span>
+                  </h2>
+                </div>
+
+                <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 16 }}>
+                  Upload 1 to 3 background images for the Login page. The login page will smoothly cross-fade between your uploaded slides.
+                </p>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }}>
+                  {[1, 2, 3].map((slot) => {
+                        const slideImg = branding?.[`login_bg_slide_${slot}`];
+                        const isBusy = uploadingSlideSlot === slot;
+                        return (<div key={slot} style={{
+                                padding: 12,
+                                borderRadius: 'var(--radius-lg)',
+                                backgroundColor: 'var(--bg-subtle)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 10
+                            }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <strong style={{ fontSize: 13.5 }}>Slide {slot}</strong>
+                          <span className={`badge ${slideImg ? 'badge-success' : 'badge-neutral'}`}>
+                            {slideImg ? 'Active' : 'Empty'}
+                          </span>
+                        </div>
+
+                        <div style={{
+                                width: '100%',
+                                aspectRatio: '16 / 9',
+                                borderRadius: 'var(--radius-md)',
+                                backgroundColor: 'var(--bg-card)',
+                                overflow: 'hidden',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'var(--text-muted)',
+                                fontSize: 12
+                            }}>
+                          {slideImg ? (<img src={slideImg} alt={`Login Slide ${slot}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>) : (<span>No image uploaded</span>)}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <label className="btn btn-green btn-sm" style={{ flex: 1, cursor: 'pointer', textAlign: 'center' }}>
+                            <span>{isBusy ? 'Saving...' : slideImg ? 'Replace' : 'Upload'}</span>
+                            <input type="file" accept="image/*" onChange={(e) => handleLoginSlideUpload(slot, e)} style={{ display: 'none' }} disabled={isBusy}/>
+                          </label>
+                          {slideImg && (<button type="button" className="btn btn-outline btn-sm" style={{ color: 'var(--color-danger)' }} onClick={() => handleClearLoginSlide(slot)} disabled={isBusy}>
+                              Remove
+                            </button>)}
+                        </div>
+                      </div>);
+                    })}
                 </div>
               </div>)}
 

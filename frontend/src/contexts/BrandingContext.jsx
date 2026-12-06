@@ -83,8 +83,15 @@ export const BrandingProvider = ({ children }) => {
     };
 
     const logoUrl = branding?.logo_image || '/ku_logo.png';
+    const defaultSlides = ['/Luwero.png', '/Kampala Imgae.webp'];
+    const customSlides = [
+        branding?.login_bg_slide_1,
+        branding?.login_bg_slide_2,
+        branding?.login_bg_slide_3,
+    ].filter(Boolean);
+    const loginSlides = customSlides.length > 0 ? customSlides : defaultSlides;
 
-    return (<BrandingContext.Provider value={{ branding, logoUrl, updateBranding, refreshBranding }}>
+    return (<BrandingContext.Provider value={{ branding, logoUrl, loginSlides, updateBranding, refreshBranding }}>
       {children}
     </BrandingContext.Provider>);
 };

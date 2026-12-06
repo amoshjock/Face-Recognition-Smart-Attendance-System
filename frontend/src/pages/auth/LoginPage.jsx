@@ -4,10 +4,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useBranding } from '../../contexts/BrandingContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Mail, Lock, Maximize2, Radio, LogIn, Eye, EyeOff } from 'lucide-react';
-const SLIDE_IMAGES = [
-    '/Luwero.png',
-    '/Kampala Imgae.webp',
-];
 export const LoginPage = () => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -15,16 +11,19 @@ export const LoginPage = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [currentSlide, setCurrentSlide] = useState(0);
     const { login } = useAuth();
-    const { logoUrl } = useBranding();
+    const { logoUrl, loginSlides } = useBranding();
     const { showToast } = useToast();
     const navigate = useNavigate();
-    // Background Slide Carousel timer
+    // Smooth Background Slide Carousel timer
     useEffect(() => {
+        setCurrentSlide(0);
+        if (!loginSlides || loginSlides.length <= 1)
+            return;
         const timer = setInterval(() => {
-            setCurrentSlide((prev) => (prev + 1) % SLIDE_IMAGES.length);
+            setCurrentSlide((prev) => (prev + 1) % loginSlides.length);
         }, 6000);
         return () => clearInterval(timer);
-    }, []);
+    }, [loginSlides.length]);
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!username || !password) {
@@ -71,14 +70,14 @@ export const LoginPage = () => {
             boxSizing: 'border-box'
         }}>
       {/* Background Slideshow with Smooth Cross-Fade */}
-      {SLIDE_IMAGES.map((imgSrc, idx) => (<div key={imgSrc} style={{
+      {loginSlides.map((imgSrc, idx) => (<div key={`${idx}-${imgSrc.slice(0, 32)}`} style={{
                 position: 'absolute',
                 inset: 0,
-                backgroundImage: `url('${imgSrc}')`,
+                backgroundImage: `url("${imgSrc}")`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 opacity: currentSlide === idx ? 1 : 0,
-                transform: currentSlide === idx ? 'scale(1.02)' : 'scale(1.0)',
+                transform: currentSlide === idx ? 'scale(1.03)' : 'scale(1.0)',
                 transition: 'opacity 1.6s ease-in-out, transform 8s ease-out',
                 zIndex: 1
             }}/>))}
@@ -345,26 +344,6 @@ export const LoginPage = () => {
             <Radio size={16}/>
           </div>
         </div>
-      </div>
-
-      {/* Carousel Indicator Dots at the bottom of the screen */}
-      <div style={{
-            position: 'absolute',
-            bottom: 14,
-            left: 0,
-            right: 0,
-            display: 'flex',
-            justifyContent: 'center',
-            gap: 6,
-            zIndex: 10
-        }}>
-        {[0, 1, 2, 3, 4, 5].map((dotIdx) => (<div key={dotIdx} style={{
-                width: dotIdx === currentSlide ? 8 : 6,
-                height: dotIdx === currentSlide ? 8 : 6,
-                borderRadius: '50%',
-                backgroundColor: dotIdx === currentSlide ? '#FFFFFF' : 'rgba(255, 255, 255, 0.4)',
-                transition: 'all 0.3s ease'
-            }}/>))}
       </div>
     </div>);
 };

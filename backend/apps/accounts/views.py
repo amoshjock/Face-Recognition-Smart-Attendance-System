@@ -512,16 +512,27 @@ class SystemBrandingView(views.APIView):
             return [IsSystemAdmin()]
         return [AllowAny()]
 
+    def _serialize_branding(self, branding):
+        version = int(branding.updated_at.timestamp()) if branding.updated_at else 1
+        slides = [
+            s for s in [branding.login_bg_slide_1, branding.login_bg_slide_2, branding.login_bg_slide_3]
+            if s
+        ]
+        return {
+            "institution_name": branding.institution_name,
+            "logo_image": branding.logo_image,
+            "login_bg_slide_1": branding.login_bg_slide_1,
+            "login_bg_slide_2": branding.login_bg_slide_2,
+            "login_bg_slide_3": branding.login_bg_slide_3,
+            "login_slides": slides,
+            "version": version,
+        }
+
     def get(self, request):
         branding, _ = SystemBranding.objects.get_or_create(id=1)
-        version = int(branding.updated_at.timestamp()) if branding.updated_at else 1
         return Response({
             "success": True,
-            "data": {
-                "institution_name": branding.institution_name,
-                "logo_image": branding.logo_image,
-                "version": version,
-            }
+            "data": self._serialize_branding(branding)
         })
 
     def post(self, request):
@@ -555,12 +566,68 @@ class SystemBrandingView(views.APIView):
 
         return Response({
             "success": True,
-            "data": {
-                "institution_name": branding.institution_name,
-                "logo_image": branding.logo_image,
-                "version": int(branding.updated_at.timestamp()),
-            },
+            "data": self._serialize_branding(branding),
             "message": "System logo & app icon updated successfully!"
+        }, status=status.HTTP_200_OK)
+
+
+class SystemBrandingSlidesView(views.APIView):
+    """Allows System Admin to upload or clear up to 3 Login Page background slide images."""
+    permission_classes = [IsSystemAdmin]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def post(self, request):
+        slot = str(request.data.get('slot', '')).strip()
+        if slot not in ('1', '2', '3'):
+            return Response({"error": "Slide slot must be 1, 2, or 3."}, status=status.HTTP_400_BAD_REQUEST)
+
+        field_name = f"login_bg_slide_{slot}"
+        branding, _ = SystemBranding.objects.get_or_create(id=1)
+
+        if str(request.data.get('clear', '')).lower() in ('true', '1', 'yes'):
+            setattr(branding, field_name, None)
+            branding.save()
+            AuditService.log(
+                actor=request.user,
+                action_type=f"LOGIN_SLIDE_{slot}_CLEARED",
+                target_entity="SystemBranding",
+                target_id="1",
+                ip_address=request.META.get('REMOTE_ADDR', '')
+            )
+            return Response({
+                "success": True,
+                "data": SystemBrandingView()._serialize_branding(branding),
+                "message": f"Login background Slide {slot} removed."
+            })
+
+        upload = request.FILES.get('image') or request.FILES.get('file')
+        if not upload:
+            return Response({"error": "Please select a background image file."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            img = ImageOps.exif_transpose(Image.open(upload)).convert('RGB')
+            img.thumbnail((1600, 1000), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            img.save(buf, format='JPEG', quality=82, optimize=True)
+            data_uri = f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode('utf-8')}"
+        except Exception as exc:
+            return Response({"error": f"Invalid background image: {str(exc)}"}, status=status.HTTP_400_BAD_REQUEST)
+
+        setattr(branding, field_name, data_uri)
+        branding.save()
+
+        AuditService.log(
+            actor=request.user,
+            action_type=f"LOGIN_SLIDE_{slot}_UPDATED",
+            target_entity="SystemBranding",
+            target_id="1",
+            ip_address=request.META.get('REMOTE_ADDR', '')
+        )
+
+        return Response({
+            "success": True,
+            "data": SystemBrandingView()._serialize_branding(branding),
+            "message": f"Login background Slide {slot} updated successfully!"
         }, status=status.HTTP_200_OK)
 
 

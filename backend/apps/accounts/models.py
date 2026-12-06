@@ -125,10 +125,13 @@ class DepartmentAdminProfile(models.Model):
 
 
 class SystemBranding(models.Model):
-    """Singleton institutional branding settings (Admin-configurable System Logo & App Icon)."""
+    """Singleton institutional branding settings (Admin-configurable System Logo, App Icon & Login Slides)."""
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     institution_name = models.CharField(max_length=150, default="Kampala University")
     logo_image = models.TextField(blank=True, null=True, help_text="Compressed base64 PNG/JPEG system logo")
+    login_bg_slide_1 = models.TextField(blank=True, null=True, help_text="Login background slide 1 (base64 JPEG)")
+    login_bg_slide_2 = models.TextField(blank=True, null=True, help_text="Login background slide 2 (base64 JPEG)")
+    login_bg_slide_3 = models.TextField(blank=True, null=True, help_text="Login background slide 3 (base64 JPEG)")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

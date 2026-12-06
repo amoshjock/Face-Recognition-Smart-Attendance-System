@@ -43,6 +43,22 @@ export const authApi = {
         });
         return response.data;
     },
+    uploadLoginSlide: async (slot, file) => {
+        const formData = new FormData();
+        formData.append('slot', String(slot));
+        formData.append('image', file);
+        const response = await apiClient.post('/auth/branding/slides/', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data;
+    },
+    clearLoginSlide: async (slot) => {
+        const response = await apiClient.post('/auth/branding/slides/', {
+            slot: String(slot),
+            clear: true,
+        });
+        return response.data;
+    },
     logout: () => {
         localStorage.removeItem('ku_access_token');
         localStorage.removeItem('ku_refresh_token');
