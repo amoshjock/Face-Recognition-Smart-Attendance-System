@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useBranding } from '../../contexts/BrandingContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Navbar } from '../../components/Navbar';
@@ -10,8 +11,47 @@ import { authApi } from '../../api/auth';
 import { User, Moon, Sun, Laptop, LogOut, KeyRound, Eye, EyeOff } from 'lucide-react';
 export const SettingsPage = () => {
     const { user, logout, updateUser } = useAuth();
+    const { logoUrl, updateBranding } = useBranding();
     const { showToast } = useToast();
     const { theme, setTheme } = useTheme();
+    const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+    const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+    const handleProfilePictureUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file)
+            return;
+        setIsUploadingAvatar(true);
+        try {
+            const res = await authApi.uploadProfilePicture(file);
+            updateUser({ profile_picture: res.profile_picture });
+            showToast('Profile picture updated successfully!', 'success');
+        }
+        catch (err) {
+            showToast(err.response?.data?.error || 'Failed to upload profile picture.', 'error');
+        }
+        finally {
+            setIsUploadingAvatar(false);
+        }
+    };
+    const handleSystemLogoUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file)
+            return;
+        setIsUploadingLogo(true);
+        try {
+            const res = await authApi.uploadSystemLogo(file);
+            if (res.data) {
+                updateBranding(res.data);
+            }
+            showToast('System logo & app icon updated! Refreshing icons across devices.', 'success');
+        }
+        catch (err) {
+            showToast(err.response?.data?.error || 'Failed to upload system logo.', 'error');
+        }
+        finally {
+            setIsUploadingLogo(false);
+        }
+    };
     // Password Change Form State
     const [oldPassword, setOldPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -180,6 +220,33 @@ export const SettingsPage = () => {
                   </>)}
 
                 {user?.role === 'SYSTEM_ADMIN' && (<>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 6 }}>
+                      <div style={{
+                        width: 64,
+                        height: 64,
+                        borderRadius: '50%',
+                        overflow: 'hidden',
+                        backgroundColor: 'var(--ku-green-primary)',
+                        color: '#FFFFFF',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 24,
+                        fontWeight: 700,
+                        flexShrink: 0
+                    }}>
+                        {user?.profile_picture ? (<img src={user.profile_picture} alt={user.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>) : (user?.username?.charAt(0))}
+                      </div>
+                      <div>
+                        <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                          <span>{isUploadingAvatar ? 'Uploading...' : 'Change Profile Picture'}</span>
+                          <input type="file" accept="image/*" onChange={handleProfilePictureUpload} style={{ display: 'none' }} disabled={isUploadingAvatar}/>
+                        </label>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                          JPG, PNG, or WebP
+                        </div>
+                      </div>
+                    </div>
                     <div>
                       <span className="form-label">Administrator Account</span>
                       <strong style={{ fontSize: 15 }}>{user?.username}</strong>
@@ -282,6 +349,41 @@ export const SettingsPage = () => {
                 </button>
               </div>
             </div>
+
+            {/* 2.4 Admin System Logo & Installed App Icon Card */}
+            {user?.role === 'SYSTEM_ADMIN' && (<div className="card" style={{ gridColumn: '1 / -1' }}>
+                <div className="card-header">
+                  <h2 className="card-title">
+                    <User size={18} style={{ color: 'var(--ku-green-primary)' }}/>
+                    <span>System Logo &amp; Installed App Icon</span>
+                  </h2>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+                  <div style={{
+                    width: 96,
+                    height: 96,
+                    borderRadius: 'var(--radius-lg)',
+                    backgroundColor: 'var(--ku-navy-primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 10,
+                    overflow: 'hidden'
+                }}>
+                    <img src={logoUrl} alt="Active System Logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}/>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 12 }}>
+                      Upload a custom institutional logo. It will automatically update across the login screen, browser favicon, and installed PWA app icon.
+                    </p>
+                    <label className="btn btn-green btn-sm" style={{ cursor: 'pointer' }}>
+                      <span>{isUploadingLogo ? 'Updating Logo...' : 'Upload New System Logo'}</span>
+                      <input type="file" accept="image/*" onChange={handleSystemLogoUpload} style={{ display: 'none' }} disabled={isUploadingLogo}/>
+                    </label>
+                  </div>
+                </div>
+              </div>)}
 
             {/* 2.5 Admin Change Login Username Card */}
             {user?.role === 'SYSTEM_ADMIN' && (<div className="card" style={{ gridColumn: '1 / -1' }}>

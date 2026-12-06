@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useBranding } from '../../contexts/BrandingContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Mail, Lock, Maximize2, Radio, LogIn, Eye, EyeOff } from 'lucide-react';
 const SLIDE_IMAGES = [
@@ -14,6 +15,7 @@ export const LoginPage = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [currentSlide, setCurrentSlide] = useState(0);
     const { login } = useAuth();
+    const { logoUrl } = useBranding();
     const { showToast } = useToast();
     const navigate = useNavigate();
     // Background Slide Carousel timer
@@ -105,9 +107,9 @@ export const LoginPage = () => {
             textAlign: 'center',
             color: '#FFFFFF'
         }}>
-        {/* Kampala University Logo */}
+        {/* Dynamic System Logo */}
         <div style={{ marginBottom: 12 }}>
-          <img src="/ku_logo.png" alt="Kampala University Logo" style={{
+          <img src={logoUrl} alt="System Logo" style={{
             maxHeight: 64,
             maxWidth: '85%',
             objectFit: 'contain',

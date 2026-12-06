@@ -70,6 +70,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'email': user.email,
             'role': user.role,
             'must_change_password': user.must_change_password,
+            'profile_picture': user.profile_picture,
             'profile': profile_data
         }
         return data
@@ -105,7 +106,7 @@ class ChangeUsernameSerializer(serializers.Serializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'role', 'is_active', 'must_change_password', 'date_joined']
+        fields = ['id', 'username', 'email', 'role', 'is_active', 'must_change_password', 'profile_picture', 'date_joined']
         read_only_fields = ['id', 'date_joined']
 
 

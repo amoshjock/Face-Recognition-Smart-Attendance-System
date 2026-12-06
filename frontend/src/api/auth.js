@@ -23,6 +23,26 @@ export const authApi = {
         const response = await apiClient.get('/auth/me/');
         return response.data;
     },
+    uploadProfilePicture: async (file) => {
+        const formData = new FormData();
+        formData.append('image', file);
+        const response = await apiClient.post('/auth/profile-picture/', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data;
+    },
+    getBranding: async () => {
+        const response = await apiClient.get('/auth/branding/');
+        return response.data;
+    },
+    uploadSystemLogo: async (file) => {
+        const formData = new FormData();
+        formData.append('logo', file);
+        const response = await apiClient.post('/auth/branding/', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data;
+    },
     logout: () => {
         localStorage.removeItem('ku_access_token');
         localStorage.removeItem('ku_refresh_token');

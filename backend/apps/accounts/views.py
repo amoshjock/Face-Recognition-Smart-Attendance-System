@@ -1,11 +1,16 @@
+import io
+import base64
+from PIL import Image, ImageOps
+from django.http import HttpResponse, JsonResponse
 from rest_framework import status, views, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.db import transaction
 from apps.audit.services import AuditService
-from .models import User, StudentProfile, LecturerProfile
+from .models import User, StudentProfile, LecturerProfile, SystemBranding
 from .serializers import (
     CustomTokenObtainPairSerializer,
     ChangePasswordSerializer,
@@ -446,3 +451,177 @@ class LecturerViewSet(viewsets.ModelViewSet):
             "success": True,
             "message": f"Password for {instance.staff_id} reset to default ('Staff2026')."
         })
+
+
+class UpdateProfilePictureView(views.APIView):
+    """Allows Admin (or authenticated user) to upload or change their profile picture."""
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def post(self, request):
+        upload = request.FILES.get('image') or request.FILES.get('file')
+        base64_str = request.data.get('image_base64')
+
+        try:
+            if upload:
+                img = Image.open(upload)
+            elif base64_str:
+                raw = base64_str.split(',', 1)[1] if ',' in base64_str else base64_str
+                img = Image.open(io.BytesIO(base64.b64decode(raw)))
+            else:
+                return Response({"error": "Please upload an image file."}, status=status.HTTP_400_BAD_REQUEST)
+
+            img = ImageOps.exif_transpose(img).convert('RGB')
+            w, h = img.size
+            min_dim = min(w, h)
+            left = (w - min_dim) // 2
+            top = (h - min_dim) // 2
+            img = img.crop((left, top, left + min_dim, top + min_dim)).resize((256, 256), Image.Resampling.LANCZOS)
+
+            buf = io.BytesIO()
+            img.save(buf, format='JPEG', quality=85, optimize=True)
+            data_uri = f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode('utf-8')}"
+        except Exception as exc:
+            return Response({"error": f"Invalid image file: {str(exc)}"}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+        user.profile_picture = data_uri
+        user.save(update_fields=['profile_picture', 'updated_at'])
+
+        AuditService.log(
+            actor=user,
+            action_type="PROFILE_PICTURE_UPDATED",
+            target_entity="User",
+            target_id=str(user.id),
+            ip_address=request.META.get('REMOTE_ADDR', '')
+        )
+
+        return Response({
+            "success": True,
+            "profile_picture": data_uri,
+            "message": "Profile picture updated successfully."
+        }, status=status.HTTP_200_OK)
+
+
+class SystemBrandingView(views.APIView):
+    """Public GET / Admin POST for the system logo & PWA app icon."""
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [IsSystemAdmin()]
+        return [AllowAny()]
+
+    def get(self, request):
+        branding, _ = SystemBranding.objects.get_or_create(id=1)
+        version = int(branding.updated_at.timestamp()) if branding.updated_at else 1
+        return Response({
+            "success": True,
+            "data": {
+                "institution_name": branding.institution_name,
+                "logo_image": branding.logo_image,
+                "version": version,
+            }
+        })
+
+    def post(self, request):
+        upload = request.FILES.get('logo') or request.FILES.get('image') or request.FILES.get('file')
+        if not upload:
+            return Response({"error": "Please select a logo image file (PNG, JPEG, or WebP)."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            img = Image.open(upload).convert('RGBA')
+            # Fit cleanly within 512x512 square canvas preserving aspect ratio (ideal for PWA icon + UI logo)
+            img.thumbnail((512, 512), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            img.save(buf, format='PNG', optimize=True)
+            data_uri = f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode('utf-8')}"
+        except Exception as exc:
+            return Response({"error": f"Invalid logo image: {str(exc)}"}, status=status.HTTP_400_BAD_REQUEST)
+
+        branding, _ = SystemBranding.objects.get_or_create(id=1)
+        branding.logo_image = data_uri
+        if request.data.get('institution_name'):
+            branding.institution_name = request.data.get('institution_name').strip()
+        branding.save()
+
+        AuditService.log(
+            actor=request.user,
+            action_type="SYSTEM_LOGO_UPDATED",
+            target_entity="SystemBranding",
+            target_id="1",
+            ip_address=request.META.get('REMOTE_ADDR', '')
+        )
+
+        return Response({
+            "success": True,
+            "data": {
+                "institution_name": branding.institution_name,
+                "logo_image": branding.logo_image,
+                "version": int(branding.updated_at.timestamp()),
+            },
+            "message": "System logo & app icon updated successfully!"
+        }, status=status.HTTP_200_OK)
+
+
+class SystemLogoImageView(views.APIView):
+    """Serves raw PNG bytes of the Admin-uploaded system logo for favicon & PWA manifest icons."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        size = int(request.query_params.get('size', 512))
+        size = max(64, min(512, size))
+        branding = SystemBranding.objects.filter(id=1).first()
+        if not branding or not branding.logo_image:
+            return Response({"error": "No custom logo uploaded yet."}, status=status.HTTP_404_NOT_FOUND)
+
+        raw = branding.logo_image.split(',', 1)[1] if ',' in branding.logo_image else branding.logo_image
+        logo = Image.open(io.BytesIO(base64.b64decode(raw))).convert('RGBA')
+
+        # Place on square navy canvas for crisp PWA icon rendering
+        bg = Image.new('RGBA', (size, size), (11, 37, 69, 255))
+        logo.thumbnail((int(size * 0.84), int(size * 0.84)), Image.Resampling.LANCZOS)
+        x = (size - logo.width) // 2
+        y = (size - logo.height) // 2
+        bg.paste(logo, (x, y), logo)
+        out = io.BytesIO()
+        bg.convert('RGB').save(out, format='PNG')
+        resp = HttpResponse(out.getvalue(), content_type='image/png')
+        resp['Cache-Control'] = 'public, max-age=300'
+        return resp
+
+
+class DynamicManifestView(views.APIView):
+    """Serves a live PWA web manifest pointing to the current Admin-uploaded system logo."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        branding = SystemBranding.objects.filter(id=1).first()
+        version = int(branding.updated_at.timestamp()) if (branding and branding.updated_at) else 1
+        origin = request.build_absolute_uri('/').rstrip('/')
+
+        if branding and branding.logo_image:
+            icons = [
+                {"src": f"{origin}/api/v1/auth/branding/logo.png?size=192&v={version}", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                {"src": f"{origin}/api/v1/auth/branding/logo.png?size=192&v={version}", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+                {"src": f"{origin}/api/v1/auth/branding/logo.png?size=512&v={version}", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                {"src": f"{origin}/api/v1/auth/branding/logo.png?size=512&v={version}", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            ]
+        else:
+            icons = [
+                {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            ]
+
+        manifest = {
+            "id": "/",
+            "name": f"{branding.institution_name if branding else 'Kampala University'} Face Recognition Attendance",
+            "short_name": "KU Attendance",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": "#0B2545",
+            "theme_color": "#0B2545",
+            "icons": icons,
+        }
+        return JsonResponse(manifest, content_type='application/manifest+json')

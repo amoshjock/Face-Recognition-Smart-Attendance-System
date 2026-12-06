@@ -29,8 +29,8 @@ export const Sidebar = () => {
           </button>
 
           <div className="sidebar-user-summary">
-            <div className="sidebar-avatar">
-              {user.username.charAt(0)}
+            <div className="sidebar-avatar" style={{ overflow: 'hidden' }}>
+              {user.profile_picture ? (<img src={user.profile_picture} alt={user.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>) : (user.username.charAt(0))}
             </div>
             <div className="sidebar-user-meta">
               <strong className="sidebar-user-name">{getDisplayName()}</strong>

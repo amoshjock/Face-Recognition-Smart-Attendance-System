@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { BrandingProvider } from './contexts/BrandingContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { SidebarProvider } from './contexts/SidebarContext';
@@ -28,7 +29,8 @@ const RootRedirect = () => {
 export const App = () => {
     return (<BrowserRouter>
       <ThemeProvider>
-        <InstallPromptProvider>
+        <BrandingProvider>
+          <InstallPromptProvider>
           <AuthProvider>
             <SidebarProvider>
               <ToastProvider>
@@ -63,7 +65,8 @@ export const App = () => {
               </ToastProvider>
             </SidebarProvider>
           </AuthProvider>
-        </InstallPromptProvider>
+          </InstallPromptProvider>
+        </BrandingProvider>
       </ThemeProvider>
     </BrowserRouter>);
 };

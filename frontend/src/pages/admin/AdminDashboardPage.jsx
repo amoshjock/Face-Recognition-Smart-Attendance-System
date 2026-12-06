@@ -101,6 +101,9 @@ export const AdminDashboardPage = () => {
         email: '',
         department: '',
     });
+    // Student Profile & Enlarged Image Preview Modal State
+    const [viewingStudent, setViewingStudent] = useState(null);
+    const [zoomedFaceUrl, setZoomedFaceUrl] = useState(null);
     // Bulk Excel Import Modal State
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
     const [bulkType, setBulkType] = useState('students');
@@ -156,7 +159,83 @@ export const AdminDashboardPage = () => {
     };
     useEffect(() => {
         loadData();
+        // Restore any unsaved registration draft after page refresh / hard refresh
+        try {
+            const rawDraft = localStorage.getItem('ku_admin_form_draft');
+            if (rawDraft) {
+                const draft = JSON.parse(rawDraft);
+                if (draft?.modal === 'student' && draft.form) {
+                    setStudentForm(draft.form);
+                    setIsStudentModalOpen(true);
+                    showToast('Unsaved student registration draft restored.', 'info');
+                }
+                else if (draft?.modal === 'lecturer' && draft.form) {
+                    setLecturerForm(draft.form);
+                    setIsLecturerModalOpen(true);
+                    showToast('Unsaved lecturer registration draft restored.', 'info');
+                }
+                else if (draft?.modal === 'faculty' && draft.form) {
+                    setFacultyForm(draft.form);
+                    setIsFacultyModalOpen(true);
+                    showToast('Unsaved faculty draft restored.', 'info');
+                }
+                else if (draft?.modal === 'department' && draft.form) {
+                    setDeptForm(draft.form);
+                    setIsDeptModalOpen(true);
+                    showToast('Unsaved department draft restored.', 'info');
+                }
+                else if (draft?.modal === 'programme' && draft.form) {
+                    setProgForm(draft.form);
+                    setIsProgModalOpen(true);
+                    showToast('Unsaved programme draft restored.', 'info');
+                }
+                else if (draft?.modal === 'course' && draft.form) {
+                    setCourseForm(draft.form);
+                    setIsCourseModalOpen(true);
+                    showToast('Unsaved course unit draft restored.', 'info');
+                }
+            }
+        }
+        catch {
+            localStorage.removeItem('ku_admin_form_draft');
+        }
     }, []);
+    // Auto-save active registration form draft continuously so refresh never loses work
+    useEffect(() => {
+        try {
+            if (isStudentModalOpen && !editingStudent) {
+                localStorage.setItem('ku_admin_form_draft', JSON.stringify({ modal: 'student', form: studentForm }));
+            }
+            else if (isLecturerModalOpen && !editingLecturer) {
+                localStorage.setItem('ku_admin_form_draft', JSON.stringify({ modal: 'lecturer', form: lecturerForm }));
+            }
+            else if (isFacultyModalOpen) {
+                localStorage.setItem('ku_admin_form_draft', JSON.stringify({ modal: 'faculty', form: facultyForm }));
+            }
+            else if (isDeptModalOpen) {
+                localStorage.setItem('ku_admin_form_draft', JSON.stringify({ modal: 'department', form: deptForm }));
+            }
+            else if (isProgModalOpen) {
+                localStorage.setItem('ku_admin_form_draft', JSON.stringify({ modal: 'programme', form: progForm }));
+            }
+            else if (isCourseModalOpen) {
+                localStorage.setItem('ku_admin_form_draft', JSON.stringify({ modal: 'course', form: courseForm }));
+            }
+            else {
+                localStorage.removeItem('ku_admin_form_draft');
+            }
+        }
+        catch {
+            // ignore quota errors
+        }
+    }, [
+        isStudentModalOpen, editingStudent, studentForm,
+        isLecturerModalOpen, editingLecturer, lecturerForm,
+        isFacultyModalOpen, facultyForm,
+        isDeptModalOpen, deptForm,
+        isProgModalOpen, progForm,
+        isCourseModalOpen, courseForm
+    ]);
     // Sync active section strictly with URL path (SideNav navigation)
     useEffect(() => {
         const path = location.pathname;
@@ -809,7 +888,9 @@ export const AdminDashboardPage = () => {
                   <tbody>
                     {filteredStudents.map((stu) => (<tr key={stu.id}>
                         <td>
-                          {stu.enrolled_face_image ? (<img src={stu.enrolled_face_image} alt={stu.full_name} title={`Enrolled face: ${stu.student_number}`} style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--ku-green-primary)' }}/>) : (<div style={{ width: 38, height: 38, borderRadius: '50%', backgroundColor: 'var(--bg-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--text-muted)' }}>—</div>)}
+                          <button type="button" onClick={() => setViewingStudent(stu)} title="Click to view student profile & photo" style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer' }}>
+                            {stu.enrolled_face_image ? (<img src={stu.enrolled_face_image} alt={stu.full_name} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--ku-green-primary)' }}/>) : (<div style={{ width: 40, height: 40, borderRadius: '50%', backgroundColor: 'var(--bg-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>{(stu.first_name || stu.student_number || '?').charAt(0)}</div>)}
+                          </button>
                         </td>
                         <td><strong>{stu.student_number}</strong></td>
                         <td>
@@ -1340,7 +1421,18 @@ export const AdminDashboardPage = () => {
                 .filter((r) => attendanceFilterStatus === 'ALL' || r.status === attendanceFilterStatus)
                 .map((rec) => (<tr key={rec.id}>
                           <td>
-                            {rec.enrolled_face_image ? (<img src={rec.enrolled_face_image} alt={rec.student_name} style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover' }}/>) : (<span style={{ fontSize: 11, color: 'var(--text-muted)' }}>—</span>)}
+                            <button type="button" onClick={() => {
+                    const matched = students.find((s) => s.student_number === rec.student_number);
+                    setViewingStudent(matched || {
+                        student_number: rec.student_number,
+                        full_name: rec.student_name,
+                        enrolled_face_image: rec.enrolled_face_image,
+                        is_biometric_enrolled: Boolean(rec.enrolled_face_image),
+                        is_active: true,
+                    });
+                }} title="Click to view student profile & photo" style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer' }}>
+                              {rec.enrolled_face_image ? (<img src={rec.enrolled_face_image} alt={rec.student_name} style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--ku-green-primary)' }}/>) : (<span style={{ fontSize: 11, color: 'var(--text-muted)' }}>—</span>)}
+                            </button>
                           </td>
                           <td>
                             <strong>{rec.student_number}</strong>
@@ -1603,6 +1695,61 @@ export const AdminDashboardPage = () => {
             </div>
           </div>)}
       </Modal>
+
+      {/* STUDENT PROFILE & ENLARGED FACE VIEW MODAL */}
+      <Modal isOpen={!!viewingStudent} onClose={() => { setViewingStudent(null); setZoomedFaceUrl(null); }} title={`Student Profile: ${viewingStudent?.student_number || ''}`} footer={(<button className="btn btn-outline" onClick={() => { setViewingStudent(null); setZoomedFaceUrl(null); }}>Close</button>)}>
+        {viewingStudent && (<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+            {viewingStudent.enrolled_face_image ? (<div style={{ textAlign: 'center' }}>
+                <img src={viewingStudent.enrolled_face_image} alt={viewingStudent.full_name} onClick={() => setZoomedFaceUrl(viewingStudent.enrolled_face_image)} title="Click image for full-size view" style={{
+                    width: 150,
+                    height: 150,
+                    borderRadius: 16,
+                    objectFit: 'cover',
+                    border: '3px solid var(--ku-green-primary)',
+                    cursor: 'zoom-in',
+                    boxShadow: 'var(--shadow-md)'
+                }}/>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6 }}>
+                  Click image to view full size
+                </div>
+              </div>) : (<div style={{ width: 100, height: 100, borderRadius: '50%', backgroundColor: 'var(--bg-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, fontWeight: 700, color: 'var(--text-muted)' }}>
+                {(viewingStudent.full_name || viewingStudent.student_number || '?').charAt(0)}
+              </div>)}
+
+            <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, backgroundColor: 'var(--bg-subtle)', padding: 14, borderRadius: 'var(--radius-md)', fontSize: 13.5 }}>
+              <div><span className="form-label">Full Name</span><strong>{viewingStudent.full_name || '-'}</strong></div>
+              <div><span className="form-label">Student Number</span><strong>{viewingStudent.student_number || '-'}</strong></div>
+              {viewingStudent.registration_number && (<div><span className="form-label">Reg. Number</span><strong>{viewingStudent.registration_number}</strong></div>)}
+              {viewingStudent.email && (<div><span className="form-label">Email</span><strong>{viewingStudent.email}</strong></div>)}
+              {viewingStudent.programme_name && (<div><span className="form-label">Programme</span><strong>{viewingStudent.programme_name}</strong></div>)}
+              {viewingStudent.department_name && (<div><span className="form-label">Department</span><strong>{viewingStudent.department_name}</strong></div>)}
+              {viewingStudent.current_study_year && (<div><span className="form-label">Study Year</span><strong>Year {viewingStudent.current_study_year}</strong></div>)}
+              <div>
+                <span className="form-label">Biometric Status</span>
+                <span className={`badge ${viewingStudent.is_biometric_enrolled ? 'badge-success' : 'badge-warning'}`}>
+                  {viewingStudent.is_biometric_enrolled ? 'Enrolled' : 'Pending'}
+                </span>
+              </div>
+            </div>
+          </div>)}
+      </Modal>
+
+      {/* FULL-SIZE ZOOMED FACE LIGHTBOX */}
+      {zoomedFaceUrl && (<div onClick={() => setZoomedFaceUrl(null)} style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.88)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 2000,
+            padding: 20,
+            cursor: 'zoom-out'
+        }}>
+          <img src={zoomedFaceUrl} alt="Full size enrolled face" style={{ maxWidth: '90vw', maxHeight: '80vh', borderRadius: 16, border: '3px solid var(--ku-green-primary)', objectFit: 'contain' }}/>
+          <span style={{ color: '#FFFFFF', fontSize: 13, marginTop: 12, opacity: 0.85 }}>Click anywhere to close</span>
+        </div>)}
 
       {/* BULK EXCEL IMPORT MODAL */}
       <Modal isOpen={isBulkModalOpen} onClose={() => setIsBulkModalOpen(false)} title="Bulk Excel (.xlsx) Import">

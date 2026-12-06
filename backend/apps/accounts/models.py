@@ -42,6 +42,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     must_change_password = models.BooleanField(default=True)
+    profile_picture = models.TextField(blank=True, null=True, help_text="Compressed base64 JPEG profile photo")
 
     date_joined = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -121,3 +122,17 @@ class DepartmentAdminProfile(models.Model):
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.department.code} Admin)"
+
+
+class SystemBranding(models.Model):
+    """Singleton institutional branding settings (Admin-configurable System Logo & App Icon)."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    institution_name = models.CharField(max_length=150, default="Kampala University")
+    logo_image = models.TextField(blank=True, null=True, help_text="Compressed base64 PNG/JPEG system logo")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'ku_system_branding'
+
+    def __str__(self):
+        return f"SystemBranding ({self.institution_name})"
