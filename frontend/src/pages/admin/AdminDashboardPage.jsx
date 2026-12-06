@@ -101,6 +101,12 @@ export const AdminDashboardPage = () => {
         email: '',
         department: '',
     });
+    // Bulk Excel Import Modal State
+    const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+    const [bulkType, setBulkType] = useState('students');
+    const [bulkFile, setBulkFile] = useState(null);
+    const [bulkResult, setBulkResult] = useState(null);
+    const [isUploadingBulk, setIsUploadingBulk] = useState(false);
     // Review Modal State
     const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
     const [selectedSubmission, setSelectedSubmission] = useState(null);
@@ -169,6 +175,35 @@ export const AdminDashboardPage = () => {
         else
             setActiveSection('overview');
     }, [location.pathname]);
+    // --- BULK EXCEL IMPORT HANDLERS ---
+    const openBulkImport = (type) => {
+        setBulkType(type);
+        setBulkFile(null);
+        setBulkResult(null);
+        setIsBulkModalOpen(true);
+    };
+    const handleBulkUpload = async (e) => {
+        e.preventDefault();
+        if (!bulkFile) {
+            showToast('Please select an Excel (.xlsx) workbook first.', 'warning');
+            return;
+        }
+        setIsUploadingBulk(true);
+        setBulkResult(null);
+        try {
+            const res = await academicApi.bulkImportExcel(bulkType, bulkFile);
+            setBulkResult(res);
+            showToast(res.message || 'Excel import completed!', 'success');
+            loadData();
+        }
+        catch (err) {
+            const msg = err.response?.data?.error || 'Bulk Excel import failed.';
+            showToast(msg, 'error');
+        }
+        finally {
+            setIsUploadingBulk(false);
+        }
+    };
     // --- FACULTY & PROGRAMME HANDLERS ---
     const openCreateFaculty = () => {
         setFacultyForm({ code: '', name: '', description: '' });
@@ -748,6 +783,9 @@ export const AdminDashboardPage = () => {
                     <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}/>
                     <input type="text" className="form-input" placeholder="Search Student No. or Name..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ padding: '7px 10px 7px 30px', fontSize: 12.5, width: 200 }}/>
                   </div>
+                  <button className="btn btn-outline btn-sm" onClick={() => openBulkImport('students')}>
+                    <span>Import Excel</span>
+                  </button>
                   <button className="btn btn-green btn-sm" onClick={openCreateStudent}>
                     <Plus size={15}/>
                     <span>Add Student</span>
@@ -826,10 +864,15 @@ export const AdminDashboardPage = () => {
                   <Users size={20} style={{ color: 'var(--ku-green-primary)' }}/>
                   <span>Academic Lecturers ({lecturers.length})</span>
                 </h2>
-                <button className="btn btn-green btn-sm" onClick={openCreateLecturer}>
-                  <Plus size={15}/>
-                  <span>Add Lecturer</span>
-                </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn btn-outline btn-sm" onClick={() => openBulkImport('lecturers')}>
+                    <span>Import Excel</span>
+                  </button>
+                  <button className="btn btn-green btn-sm" onClick={openCreateLecturer}>
+                    <Plus size={15}/>
+                    <span>Add Lecturer</span>
+                  </button>
+                </div>
               </div>
 
               <div className="table-responsive">
@@ -950,10 +993,15 @@ export const AdminDashboardPage = () => {
                     <Building size={20} style={{ color: 'var(--ku-green-primary)' }}/>
                     <span>Faculties ({faculties.length})</span>
                   </h2>
-                  <button className="btn btn-green btn-sm" onClick={openCreateFaculty}>
-                    <Plus size={15}/>
-                    <span>Create Faculty</span>
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button className="btn btn-outline btn-sm" onClick={() => openBulkImport('faculties')}>
+                      <span>Import Excel</span>
+                    </button>
+                    <button className="btn btn-green btn-sm" onClick={openCreateFaculty}>
+                      <Plus size={15}/>
+                      <span>Create Faculty</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="table-responsive">
@@ -996,10 +1044,15 @@ export const AdminDashboardPage = () => {
                     <Building size={20} style={{ color: 'var(--ku-green-primary)' }}/>
                     <span>Departments ({departments.length})</span>
                   </h2>
-                  <button className="btn btn-green btn-sm" onClick={openCreateDept}>
-                    <Plus size={15}/>
-                    <span>Create Department</span>
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button className="btn btn-outline btn-sm" onClick={() => openBulkImport('departments')}>
+                      <span>Import Excel</span>
+                    </button>
+                    <button className="btn btn-green btn-sm" onClick={openCreateDept}>
+                      <Plus size={15}/>
+                      <span>Create Department</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="table-responsive">
@@ -1549,6 +1602,72 @@ export const AdminDashboardPage = () => {
               <textarea className="form-textarea" rows={3} placeholder="Enter remarks for approval or required corrections..." value={reviewComments} onChange={(e) => setReviewComments(e.target.value)}/>
             </div>
           </div>)}
+      </Modal>
+
+      {/* BULK EXCEL IMPORT MODAL */}
+      <Modal isOpen={isBulkModalOpen} onClose={() => setIsBulkModalOpen(false)} title="Bulk Excel (.xlsx) Import">
+        <form onSubmit={handleBulkUpload}>
+          <div className="form-group">
+            <label className="form-label">Record Type to Import *</label>
+            <select className="form-select" value={bulkType} onChange={(e) => { setBulkType(e.target.value); setBulkResult(null); }}>
+              <option value="students">Students (requires: student_number, faculty, department, course_unit)</option>
+              <option value="lecturers">Lecturers (requires: staff_id, department)</option>
+              <option value="departments">Departments (requires: code, name, faculty)</option>
+              <option value="faculties">Faculties (requires: code, name)</option>
+            </select>
+          </div>
+
+          <div style={{
+              backgroundColor: 'var(--color-info-bg)',
+              color: 'var(--color-info-text)',
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-md)',
+              fontSize: 12.5,
+              marginBottom: 14
+          }}>
+            {bulkType === 'students' && (<>
+              <strong>Required columns:</strong> <code>student_number</code>, <code>faculty</code>, <code>department</code>, <code>course_unit</code> (comma-separated for multiple courses). Default password: <strong>student12345</strong>.
+            </>)}
+            {bulkType === 'lecturers' && (<>
+              <strong>Required columns:</strong> <code>staff_id</code> (Username) and <code>department</code>. Default password: <strong>Staff2026</strong>. Lecturers can be assigned to course units across different years &amp; semesters afterwards.
+            </>)}
+            {bulkType === 'departments' && (<>
+              <strong>Required columns:</strong> <code>code</code>, <code>name</code>, <code>faculty</code>.
+            </>)}
+            {bulkType === 'faculties' && (<>
+              <strong>Required columns:</strong> <code>code</code>, <code>name</code> (optional: <code>description</code>).
+            </>)}
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => academicApi.downloadBulkTemplate(bulkType)}>
+              <span>Download Sample {bulkType.charAt(0).toUpperCase() + bulkType.slice(1)} Excel Template (.xlsx)</span>
+            </button>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Select Excel Workbook (.xlsx) *</label>
+            <input type="file" accept=".xlsx,.xlsm" className="form-input" onChange={(e) => setBulkFile(e.target.files?.[0] || null)} required/>
+          </div>
+
+          {bulkResult && (<div style={{
+              backgroundColor: 'var(--color-success-bg)',
+              color: 'var(--color-success-text)',
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-md)',
+              fontSize: 12.5,
+              marginBottom: 14
+          }}>
+              <strong>{bulkResult.message}</strong>
+              {bulkResult.errors && bulkResult.errors.length > 0 && (<ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--color-danger-text)' }}>
+                  {bulkResult.errors.slice(0, 8).map((err, i) => (<li key={i}>{err}</li>))}
+                </ul>)}
+            </div>)}
+
+          <button type="submit" className="btn btn-green" disabled={isUploadingBulk} style={{ width: '100%' }}>
+            {isUploadingBulk ? 'Importing Excel...' : `Upload & Import ${bulkType.charAt(0).toUpperCase() + bulkType.slice(1)}`}
+          </button>
+        </form>
       </Modal>
 
       {/* CREATE FACULTY MODAL */}

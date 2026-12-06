@@ -17,6 +17,7 @@ export const LecturerDashboardPage = () => {
     const { showToast } = useToast();
     const location = useLocation();
     const [assignments, setAssignments] = useState([]);
+    const [allCourseUnits, setAllCourseUnits] = useState([]);
     const [sessions, setSessions] = useState([]);
     const [stats, setStats] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -40,15 +41,22 @@ export const LecturerDashboardPage = () => {
     const [exceptionStatus, setExceptionStatus] = useState('PRESENT');
     const loadData = async () => {
         try {
-            const [coursesRes, sessRes, statsRes] = await Promise.all([
+            const [coursesRes, allCoursesRes, sessRes, statsRes] = await Promise.all([
                 academicApi.getMyCourses(),
+                academicApi.getCourseUnits(),
                 attendanceApi.getSessions(),
                 reportsApi.getDashboardStats(),
             ]);
-            if (coursesRes.success) {
-                setAssignments(coursesRes.data);
-                if (coursesRes.data.length > 0) {
-                    setSelectedAssignmentId(coursesRes.data[0].id);
+            const assignedList = coursesRes?.success ? (coursesRes.data || []) : [];
+            const courseList = allCoursesRes?.results || (Array.isArray(allCoursesRes) ? allCoursesRes : []);
+            setAssignments(assignedList);
+            setAllCourseUnits(courseList);
+            if (!selectedAssignmentId) {
+                if (assignedList.length > 0) {
+                    setSelectedAssignmentId(String(assignedList[0].id));
+                }
+                else if (courseList.length > 0) {
+                    setSelectedAssignmentId(`course:${courseList[0].id}`);
                 }
             }
             if (sessRes.results || Array.isArray(sessRes)) {
@@ -70,10 +78,10 @@ export const LecturerDashboardPage = () => {
     }, []);
     // If navigated to /lecturer/session-manager, auto open the schedule modal if no sessions
     useEffect(() => {
-        if (location.pathname === '/lecturer/session-manager' && assignments.length > 0 && sessions.length === 0) {
+        if (location.pathname === '/lecturer/session-manager' && (assignments.length > 0 || allCourseUnits.length > 0) && sessions.length === 0) {
             setIsStartModalOpen(true);
         }
-    }, [location.pathname, assignments, sessions]);
+    }, [location.pathname, assignments, allCourseUnits, sessions]);
     const handleStartSession = async (e) => {
         e.preventDefault();
         if (!selectedAssignmentId) {
@@ -83,13 +91,18 @@ export const LecturerDashboardPage = () => {
         try {
             const today = new Date().toISOString().split('T')[0];
             const payload = {
-                assignment: selectedAssignmentId,
                 session_date: today,
                 start_time: startTime,
                 end_time: endTime,
                 grace_period_minutes: Number(gracePeriod),
                 session_topic: sessionTopic || 'General Lecture',
             };
+            if (String(selectedAssignmentId).startsWith('course:')) {
+                payload.course_unit = String(selectedAssignmentId).replace('course:', '');
+            }
+            else {
+                payload.assignment = selectedAssignmentId;
+            }
             await attendanceApi.createSession(payload);
             showToast('Lecture session created successfully.', 'success');
             setIsStartModalOpen(false);
@@ -363,11 +376,17 @@ export const LecturerDashboardPage = () => {
       <Modal isOpen={isStartModalOpen} onClose={() => setIsStartModalOpen(false)} title="Schedule / Start Attendance Session">
         <form onSubmit={handleStartSession}>
           <div className="form-group">
-            <label className="form-label">Course Unit & Cohort</label>
+            <label className="form-label">Course Unit *</label>
             <select className="form-select" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)} required>
+              <option value="">-- Select Course Unit --</option>
               {assignments.map((asg) => (<option key={asg.id} value={asg.id}>
                   {asg.course_code} - {asg.course_title} ({asg.cohort_group})
                 </option>))}
+              {allCourseUnits
+                .filter((c) => !assignments.some((a) => String(a.course_unit) === String(c.id)))
+                .map((c) => (<option key={`course:${c.id}`} value={`course:${c.id}`}>
+                    {c.code} - {c.title}
+                  </option>))}
             </select>
           </div>
 

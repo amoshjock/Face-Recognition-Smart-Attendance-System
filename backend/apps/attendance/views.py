@@ -37,6 +37,30 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
             return [IsLecturer()]
         return [permissions.IsAuthenticated()]
 
+    def create(self, request, *args, **kwargs):
+        data = request.data.copy()
+        # Allow Lecturer to select a course_unit directly if no LecturerCourseAssignment exists yet
+        if not data.get('assignment') and data.get('course_unit') and hasattr(request.user, 'lecturer_profile'):
+            from apps.academic.models import LecturerCourseAssignment, CourseUnit
+            from apps.academic.bulk_import import _get_or_create_active_period
+            acad_year, active_sem = _get_or_create_active_period()
+            course = CourseUnit.objects.filter(id=data.get('course_unit')).first()
+            if course:
+                asg, _ = LecturerCourseAssignment.objects.get_or_create(
+                    lecturer=request.user.lecturer_profile,
+                    course_unit=course,
+                    academic_year=acad_year,
+                    semester=active_sem,
+                    defaults={'cohort_group': 'Day'}
+                )
+                data['assignment'] = str(asg.id)
+
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
     def perform_create(self, serializer):
         session = serializer.save(status=AttendanceSession.Status.SCHEDULED)
         AuditService.log(

@@ -5,6 +5,7 @@ from .views import (
     AcademicYearViewSet, SemesterViewSet, CourseUnitViewSet,
     LecturerCourseAssignmentViewSet, StudentCourseEnrolmentViewSet
 )
+from .bulk_import import BulkExcelImportView, BulkExcelTemplateView
 
 router = DefaultRouter()
 router.register(r'faculties', FacultyViewSet, basename='faculties')
@@ -17,5 +18,7 @@ router.register(r'lecturer-assignments', LecturerCourseAssignmentViewSet, basena
 router.register(r'enrolments', StudentCourseEnrolmentViewSet, basename='enrolments')
 
 urlpatterns = [
+    path('bulk-import/<str:import_type>/', BulkExcelImportView.as_view(), name='bulk_excel_import'),
+    path('bulk-template/<str:import_type>/', BulkExcelTemplateView.as_view(), name='bulk_excel_template'),
     path('', include(router.urls)),
 ]

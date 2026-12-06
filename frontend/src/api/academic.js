@@ -103,4 +103,28 @@ export const academicApi = {
         const res = await apiClient.get('/academic/enrolments/my-enrolments/');
         return res.data;
     },
+    bulkImportExcel: async (importType, file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await apiClient.post(`/academic/bulk-import/${importType}/`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return res.data;
+    },
+    downloadBulkTemplate: async (importType) => {
+        const res = await apiClient.get(`/academic/bulk-template/${importType}/`, {
+            responseType: 'blob',
+        });
+        const blob = new Blob([res.data], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `KU_${importType}_import_template.xlsx`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+    },
 };
